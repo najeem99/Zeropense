@@ -115,6 +115,14 @@ fun ReviewScreen() {
                     muted = true
                 )
                 Button("Approve all (${list.size})", approveAll)
+                val uncategorised = list.count { it.categoryId == null }
+                if (uncategorised > 0) {
+                    Button(
+                        "Bulk categorise with AI ($uncategorised)",
+                        { nav.push(Routes.BULK_CATEGORIZE) },
+                        variant = ButtonVariant.Secondary
+                    )
+                }
             }
         }
         items(list, key = { it.id }) { tx ->

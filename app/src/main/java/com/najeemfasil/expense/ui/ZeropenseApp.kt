@@ -24,6 +24,7 @@ import com.najeemfasil.expense.feature.debts.DebtPersonScreen
 import com.najeemfasil.expense.feature.debts.DebtsScreen
 import com.najeemfasil.expense.feature.insights.InsightsScreen
 import com.najeemfasil.expense.feature.more.MoreScreen
+import com.najeemfasil.expense.feature.review.BulkCategorizeScreen
 import com.najeemfasil.expense.feature.review.ReviewScreen
 import com.najeemfasil.expense.feature.sms.AutoInboxScan
 import com.najeemfasil.expense.feature.sms.ImportSmsScreen
@@ -48,6 +49,7 @@ fun appDestinations() = Destinations(
     more = { MoreScreen() },
     transaction = { id -> TransactionScreen(id) },
     importSms = { ImportSmsScreen() },
+    bulkCategorize = { BulkCategorizeScreen() },
     smsSetup = {
         val scanner = LocalSmsScanner.current
         SmsSetupScreen(waitForScan = scanner::waitForScan)

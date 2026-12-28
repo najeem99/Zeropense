@@ -73,7 +73,8 @@ class Destinations(
     val cardPaymentNew: @Composable () -> Unit = {},
     val bills: @Composable () -> Unit = {},
     val bill: @Composable (id: String) -> Unit = {},
-    val billEdit: @Composable (args: Map<String, String>) -> Unit = {}
+    val billEdit: @Composable (args: Map<String, String>) -> Unit = {},
+    val bulkCategorize: @Composable () -> Unit = {}
 )
 
 private const val ANIM_MS = 250
@@ -110,6 +111,7 @@ fun AppNav(destinations: Destinations, pendingCount: Int = 0) {
                     }
                 }
                 stack(Routes.IMPORT_SMS, "Paste an SMS", navigator) { destinations.importSms() }
+                stack(Routes.BULK_CATEGORIZE, "Bulk categorise", navigator) { destinations.bulkCategorize() }
                 stack(Routes.SMS_SETUP, "Set up bank SMS", navigator) { destinations.smsSetup() }
                 stack(Routes.ACCOUNTS, "Cards & accounts", navigator) { destinations.accounts() }
                 stack(

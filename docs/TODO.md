@@ -233,6 +233,15 @@ Legend: `[ ]` todo · **Done when** = acceptance gate · *Port tests* = Jest cas
   far, left (amount and count) and the last instalment month. Insights › Repeat payments rows open a prefilled bill.
 - **Not verified on a phone.** Core tests cover the logic; the screen tests run in CI.
 
+## F25. Bulk categorise the Review queue with an AI chat (added 2026-12-28)
+- [x] Review shows “Bulk categorise with AI (n)” when entries have no category. The screen copies (or shares) a prompt
+  listing each uncategorised shop once (same shop name key and direction grouped), money in or out, and the category ids,
+  plus the exact reply format `number | name | category id` (or `skip`). Amounts are never in the prompt.
+- [x] Paste the reply (or Paste from clipboard, or upload a text file) and Apply: matched by name first, then number,
+  so it still lands if new SMS arrived. Shows shops/entries categorised, failed lines with the reason (unknown category,
+  money-in category on money out, not in Review), skipped and unanswered. Entries stay in Review; the shop is learned.
+- **Not verified on a phone.**
+
 ---
 
 ## Coverage check: every existing file → TODO item

@@ -16,6 +16,7 @@ object Routes {
     const val TABS = "tabs"
     const val TRANSACTION = "transaction/{id}"
     const val IMPORT_SMS = "import-sms"
+    const val BULK_CATEGORIZE = "review/bulk-categorize"
     const val SMS_SETUP = "sms-setup"
     const val ACCOUNTS = "accounts"
     const val ACCOUNT_NEW = "accounts/new?digits={digits}&currency={currency}&sender={sender}"
