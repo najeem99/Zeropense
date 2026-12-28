@@ -9,6 +9,7 @@ import com.najeemfasil.expense.data.LocalSmsInbox
 import com.najeemfasil.expense.data.rememberDbQuery
 import com.najeemfasil.expense.feature.accounts.AccountNewScreen
 import com.najeemfasil.expense.feature.accounts.AccountsScreen
+import com.najeemfasil.expense.feature.backup.BackupReminder
 import com.najeemfasil.expense.feature.backup.BackupScreen
 import com.najeemfasil.expense.feature.bills.BillEditScreen
 import com.najeemfasil.expense.feature.bills.BillPrefill
@@ -63,6 +64,7 @@ fun appDestinations() = Destinations(
     debtPerson = { id -> DebtPersonScreen(id) },
     debtEntry = { person, id, kind -> DebtEntryScreen(person, id, kind) },
     backup = { BackupScreen() },
+    startup = { BackupReminder() },
     cardPayments = { CardPaymentsScreen() },
     cardPaymentNew = { CardPaymentNewScreen() },
     bills = { BillsScreen() },

@@ -8,6 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.najeemfasil.expense.data.db.Db
 import com.najeemfasil.expense.data.db.RestoreResult
 import com.najeemfasil.expense.data.db.exportDatabase
+import com.najeemfasil.expense.data.db.exportSetup
 import com.najeemfasil.expense.data.db.restoreDatabase
 import java.io.File
 import java.io.IOException
@@ -88,6 +89,38 @@ class Backups(context: Context, private val db: Db) {
         markSaved(version)
     }
 
+    /** Saves only the user's own data (debts, SMS setup, cards, categories, rules, bills, manual transactions) to [target]. */
+    suspend fun saveSetupTo(target: Uri) = lock.withLock {
+        val file = File(app.cacheDir, "backup/setup.db")
+        db.read { exportSetup(it, file) }
+        withContext(Dispatchers.IO) { copyTo(file, target) }
+        file.delete()
+        prefs.edit().putLong(KEY_LAST_SETUP_AT, System.currentTimeMillis()).apply()
+    }
+
+    /** Days between backup reminders: 0 = off, 7 = weekly (default), 30 = monthly. */
+    var reminderDays: Int
+        get() = prefs.getInt(KEY_REMINDER_DAYS, 7)
+        set(value) {
+            prefs.edit().putInt(KEY_REMINDER_DAYS, value).apply()
+        }
+
+    /**
+     * True when a reminder should pop up: reminders are on, there is data to lose, and no backup
+     * (automatic, full or setup-only) was saved within [reminderDays]. "Later" waits a day.
+     */
+    fun isBackupDue(hasData: Boolean, now: Long = System.currentTimeMillis()): Boolean {
+        val days = reminderDays
+        if (days <= 0 || !hasData) return false
+        if (now < prefs.getLong(KEY_SNOOZED_UNTIL, 0)) return false
+        val last = maxOf(lastBackupAt, prefs.getLong(KEY_LAST_SETUP_AT, 0))
+        return now - last >= days * DAY_MS
+    }
+
+    fun snoozeReminder(now: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong(KEY_SNOOZED_UNTIL, now + DAY_MS).apply()
+    }
+
     /** Writes the backup file into the chosen folder if anything changed. Never throws. */
     suspend fun autoBackup() = lock.withLock {
         val tree = folder ?: return@withLock
@@ -142,6 +175,11 @@ class Backups(context: Context, private val db: Db) {
         private const val KEY_FOLDER = "folder"
         private const val KEY_LAST_AT = "lastAt"
         private const val KEY_ERROR = "error"
+        private const val KEY_LAST_SETUP_AT = "lastSetupAt"
+        private const val KEY_REMINDER_DAYS = "reminderDays"
+        private const val KEY_SNOOZED_UNTIL = "snoozedUntil"
+        private const val DAY_MS = 24L * 60 * 60 * 1000
+        const val SETUP_MIME = "application/octet-stream"
     }
 }
 

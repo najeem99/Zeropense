@@ -76,6 +76,18 @@ private fun BackupContent(backups: Backups) {
             }
         }
     }
+    val saveSetup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(Backups.SETUP_MIME)) { uri: Uri? ->
+        if (uri != null) {
+            run("Saving your setup and debts…") {
+                backups.saveSetupTo(uri)
+                alerts.show(
+                    "Setup and debts saved",
+                    "This small file has your debts, SMS setup, cards, categories, learned merchants, bills and " +
+                        "transactions you added by hand. Restore it the same way as a full backup."
+                )
+            }
+        }
+    }
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             alerts.confirm(
@@ -87,10 +99,19 @@ private fun BackupContent(backups: Backups) {
                 run("Restoring…") {
                     scanner.waitForScan()
                     val r = backups.restoreFrom(uri)
-                    alerts.show(
-                        "Backup restored",
-                        "${r.transactions} transactions and ${r.people} people with debts (${r.debts} entries) are back."
-                    )
+                    if (r.setupOnly) {
+                        scanner.start()
+                        alerts.show(
+                            "Setup and debts restored",
+                            "${r.people} people with debts (${r.debts} entries) and your SMS setup are back. " +
+                                "Bank SMS from the last year are being read again; you’ll find them in Review."
+                        )
+                    } else {
+                        alerts.show(
+                            "Backup restored",
+                            "${r.transactions} transactions and ${r.people} people with debts (${r.debts} entries) are back."
+                        )
+                    }
                 }
             }
         }
@@ -99,6 +120,7 @@ private fun BackupContent(backups: Backups) {
     val folder = remember(refresh) { backups.folderName }
     val last = remember(refresh) { backups.lastBackupAt }
     val lastError = remember(refresh) { backups.lastError }
+    val reminder = remember(refresh) { backups.reminderDays }
 
     Screen {
         busy?.let { SpinnerCard(it) }
@@ -138,6 +160,19 @@ private fun BackupContent(backups: Backups) {
                 variant = ButtonVariant.Secondary,
                 enabled = busy == null
             )
+            Body(
+                "Or save only what you set up yourself: debts (with screenshots), SMS setup and formats, cards, " +
+                    "categories, learned merchants, bills and EMIs, and transactions you added by hand. Bank SMS " +
+                    "transactions aren’t in it; after restoring, they are read again from your inbox.",
+                muted = true,
+                fontSize = 14.sp
+            )
+            Button(
+                "Save my setup and debts only",
+                { saveSetup.launch("Zeropense-setup-${toDateInput(System.currentTimeMillis())}.db") },
+                variant = ButtonVariant.Secondary,
+                enabled = busy == null
+            )
             Body("Reinstalled the app or got a new phone? Choose your backup file to bring everything back.")
             Button(
                 "Restore from a backup file",
@@ -145,6 +180,19 @@ private fun BackupContent(backups: Backups) {
                 variant = ButtonVariant.Secondary,
                 enabled = busy == null
             )
+        }
+
+        Card {
+            Label("Backup reminder")
+            Body("If no backup was saved for this long, Zeropense asks you to make one when you open it.")
+            com.najeemfasil.expense.ui.components.ChipRow {
+                for ((days, label) in listOf(7 to "Every week", 30 to "Every month", 0 to "Off")) {
+                    com.najeemfasil.expense.ui.components.Chip(label, selected = reminder == days) {
+                        backups.reminderDays = days
+                        refresh++
+                    }
+                }
+            }
         }
 
         Card {

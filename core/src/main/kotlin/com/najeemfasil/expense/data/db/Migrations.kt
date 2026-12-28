@@ -215,7 +215,12 @@ private const val V10 = """
 ALTER TABLE transactions ADD COLUMN counted_month INTEGER;  -- start of the month it counts in; null = the month it happened
 """
 
-const val LATEST_VERSION = 10
+/** A proof picture (e.g. a payment screenshot) on a debt entry, stored as JPEG bytes so backups carry it. */
+private const val V11 = """
+ALTER TABLE debts ADD COLUMN proof BLOB;
+"""
+
+const val LATEST_VERSION = 11
 
 fun userVersion(db: Conn): Int = db.first("PRAGMA user_version") { it.int(0) } ?: 0
 
@@ -245,6 +250,7 @@ fun migrate(db: Conn, upTo: Int = LATEST_VERSION) {
         }
         if (version < 9 && upTo >= 9) db.script(V9)
         if (version < 10 && upTo >= 10) db.script(V10)
+        if (version < 11 && upTo >= 11) db.script(V11)
     }
     db.run("PRAGMA user_version = $upTo")
 }

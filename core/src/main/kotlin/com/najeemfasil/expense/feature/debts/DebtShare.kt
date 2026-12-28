@@ -14,7 +14,8 @@ private fun entryLine(e: DebtEntry): String {
     val money = formatMoney(e.amountMinor, e.currency)
     val what = if (e.kind == DebtKind.GAVE) "I gave you $money" else "You gave me $money"
     val note = e.note?.let { " · $it" }.orEmpty()
-    return "${formatDate(e.occurredAt)}: $what$note"
+    val proof = if (e.hasProof) " (screenshot attached)" else ""
+    return "${formatDate(e.occurredAt)}: $what$note$proof"
 }
 
 /** "You owe me ₹1,500.00 and AED 20.00" / "I owe you AED 50.00" / "We’re settled up". */
