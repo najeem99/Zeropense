@@ -77,7 +77,7 @@ fun OverviewScreen(
         val dayFrom = if (allTime) dayAt(startOfDay(today), -29) else month
         val dayCount = if (allTime) 30 else ((addMonths(month, 1) - month).toDouble() / DAY_MS).roundToInt()
         OverviewData(
-            recent = listAccepted(db, from, to, 5),
+            recent = listAccepted(db, from, to, 5, includeCardPayments = false),
             pending = countPending(db),
             summaries = summarize(inputs).map { it to dailySpending(inputs, it.currency, dayFrom, dayCount, today) },
             dayFrom = dayFrom

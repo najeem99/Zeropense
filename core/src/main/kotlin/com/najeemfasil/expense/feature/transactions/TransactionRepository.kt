@@ -6,6 +6,7 @@ import com.najeemfasil.expense.core.Direction
 import com.najeemfasil.expense.core.newId
 import com.najeemfasil.expense.data.db.Conn
 import com.najeemfasil.expense.data.db.Row
+import com.najeemfasil.expense.feature.categories.CARD_PAYMENT_CATEGORY
 import com.najeemfasil.expense.feature.categories.learnRule
 import com.najeemfasil.expense.feature.dashboard.SummaryInput
 import com.najeemfasil.expense.feature.sms.smsSnippet
@@ -49,12 +50,20 @@ data class Transaction(
     /** Ignored by the user: left out of totals, the month's list and Insights. */
     val excluded: Boolean = false,
     /** For a credit card bill payment: the card it paid. */
-    val paidCardId: String? = null
-)
+    val paidCardId: String? = null,
+    /** Start of the month it counts in, when the user moved it (e.g. a remittance sent early for next month). */
+    val countedMonth: Long? = null
+) {
+    /** When it counts: the start of [countedMonth] if set, else when it happened. */
+    val countedAt: Long get() = countedMonth ?: occurredAt
+}
+
+/** SQL for the time a transaction counts at: its chosen month, else when it happened. */
+const val COUNTED_AT = "COALESCE(counted_month, occurred_at)"
 
 private const val COLUMNS =
     "id, status, source, amount_minor, currency, direction, merchant, note, occurred_at, account_id, account_hint, " +
-        "category_id, duplicate_of_id, sms_sender, sms_body, excluded, paid_card_id"
+        "category_id, duplicate_of_id, sms_sender, sms_body, excluded, paid_card_id, counted_month"
 
 private fun transaction(r: Row) = Transaction(
     id = r.text(0),
@@ -73,7 +82,8 @@ private fun transaction(r: Row) = Transaction(
     smsSender = r.textOrNull(13),
     smsBody = r.textOrNull(14),
     excluded = r.long(15) != 0L,
-    paidCardId = r.textOrNull(16)
+    paidCardId = r.textOrNull(16),
+    countedMonth = r.longOrNull(17)
 )
 
 fun getTransaction(db: Conn, id: String): Transaction? = db.first("SELECT $COLUMNS FROM transactions WHERE id = ?", id, map = ::transaction)
@@ -82,22 +92,34 @@ fun listPending(db: Conn): List<Transaction> = db.query("SELECT $COLUMNS FROM tr
 
 fun countPending(db: Conn): Int = db.first("SELECT COUNT(*) FROM transactions WHERE status = 'pending'") { it.int(0) } ?: 0
 
-/** Accepted transactions in [from, to). Ignored ones only when [includeExcluded]. */
-fun listAccepted(db: Conn, from: Long, to: Long, limit: Int = 1000, includeExcluded: Boolean = false): List<Transaction> = db.query(
+/**
+ * Accepted transactions that count in [from, to) (a transaction moved to another month counts
+ * there). Ignored ones only when [includeExcluded]; credit card bill payments only when [includeCardPayments].
+ */
+fun listAccepted(
+    db: Conn,
+    from: Long,
+    to: Long,
+    limit: Int = 1000,
+    includeExcluded: Boolean = false,
+    includeCardPayments: Boolean = true
+): List<Transaction> = db.query(
     """SELECT $COLUMNS FROM transactions
-       WHERE status = 'accepted' ${if (includeExcluded) "" else "AND excluded = 0"} AND occurred_at >= ? AND occurred_at < ?
-       ORDER BY occurred_at DESC LIMIT ?""",
+       WHERE status = 'accepted' ${if (includeExcluded) "" else "AND excluded = 0"}
+         ${if (includeCardPayments) "" else "AND (category_id IS NULL OR category_id != '$CARD_PAYMENT_CATEGORY')"}
+         AND $COUNTED_AT >= ? AND $COUNTED_AT < ?
+       ORDER BY $COUNTED_AT DESC LIMIT ?""",
     from,
     to,
     limit,
     map = ::transaction
 )
 
-/** Amount fields of every accepted, not ignored transaction in [from, to), for totals (no row limit). */
+/** Amount fields of every accepted, not ignored transaction that counts in [from, to), for totals (no row limit). */
 fun listSummaryInputs(db: Conn, from: Long, to: Long): List<SummaryInput> = db.query(
-    """SELECT amount_minor, currency, direction, category_id, occurred_at
+    """SELECT amount_minor, currency, direction, category_id, $COUNTED_AT
        FROM transactions
-       WHERE status = 'accepted' AND excluded = 0 AND occurred_at >= ? AND occurred_at < ?""",
+       WHERE status = 'accepted' AND excluded = 0 AND $COUNTED_AT >= ? AND $COUNTED_AT < ?""",
     from,
     to
 ) {
@@ -137,7 +159,8 @@ data class TransactionInput(
     val accountId: String?,
     val categoryId: String?,
     val excluded: Boolean = false,
-    val paidCardId: String? = null
+    val paidCardId: String? = null,
+    val countedMonth: Long? = null
 )
 
 /**
@@ -151,18 +174,21 @@ fun saveTransaction(db: Conn, id: String?, input: TransactionInput): String {
         if (id != null) {
             db.run(
                 """UPDATE transactions SET status = 'accepted', amount_minor = ?, currency = ?, direction = ?, merchant = ?,
-                     note = ?, occurred_at = ?, account_id = ?, category_id = ?, excluded = ?, paid_card_id = ?, updated_at = ?
+                     note = ?, occurred_at = ?, account_id = ?, category_id = ?, excluded = ?, paid_card_id = ?, counted_month = ?,
+                     updated_at = ?
                    WHERE id = ?""",
                 input.amountMinor, input.currency.name, input.direction.db, input.merchant, input.note,
-                input.occurredAt, input.accountId, input.categoryId, if (input.excluded) 1 else 0, input.paidCardId, now, id
+                input.occurredAt, input.accountId, input.categoryId, if (input.excluded) 1 else 0, input.paidCardId,
+                input.countedMonth, now, id
             )
         } else {
             db.run(
                 """INSERT INTO transactions (id, status, source, amount_minor, currency, direction, merchant, note,
-                     occurred_at, account_id, category_id, excluded, paid_card_id, created_at, updated_at)
-                   VALUES (?, 'accepted', 'manual', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                     occurred_at, account_id, category_id, excluded, paid_card_id, counted_month, created_at, updated_at)
+                   VALUES (?, 'accepted', 'manual', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 txId, input.amountMinor, input.currency.name, input.direction.db, input.merchant, input.note,
-                input.occurredAt, input.accountId, input.categoryId, if (input.excluded) 1 else 0, input.paidCardId, now, now
+                input.occurredAt, input.accountId, input.categoryId, if (input.excluded) 1 else 0, input.paidCardId,
+                input.countedMonth, now, now
             )
         }
         learnRule(db, input.merchant, input.categoryId)

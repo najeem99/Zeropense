@@ -20,6 +20,12 @@ const val CARD_PAYMENT_CATEGORY = "card-payment"
 /** Cash taken out at an ATM (from a bank account or a credit card). Counted as spending. */
 const val CASH_CATEGORY = "cash"
 
+/** Money sent home. A remittance can be counted in a later (or earlier) month than the day it was sent. */
+const val REMITTANCE_CATEGORY = "remittance"
+
+/** Categories whose transactions can count in another month than the one they happened in. */
+fun canMoveMonth(categoryId: String?): Boolean = categoryId == REMITTANCE_CATEGORY
+
 /** True when the transaction counts in Money in / Money out, charts and Insights totals. */
 fun countsInTotals(categoryId: String?): Boolean = categoryId != CARD_PAYMENT_CATEGORY
 

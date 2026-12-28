@@ -10,6 +10,7 @@ import com.najeemfasil.expense.core.startOfDay
 import com.najeemfasil.expense.core.startOfMonth
 import com.najeemfasil.expense.data.db.Conn
 import com.najeemfasil.expense.feature.categories.merchantKey
+import com.najeemfasil.expense.feature.transactions.COUNTED_AT
 import java.util.Calendar
 import kotlin.math.abs
 
@@ -133,10 +134,10 @@ fun unmarkBillPaid(db: Conn, billId: String, month: Long) {
 /** A money-out transaction that could pay a bill. */
 data class BillTx(val id: String, val amountMinor: Long, val currency: Currency, val merchant: String?, val occurredAt: Long)
 
-/** Accepted, not ignored money-out transactions from [from] on. */
+/** Accepted, not ignored money-out transactions that count from [from] on, dated by the month they count in. */
 fun listBillTxs(db: Conn, from: Long): List<BillTx> = db.query(
-    """SELECT id, amount_minor, currency, merchant, occurred_at FROM transactions
-       WHERE status = 'accepted' AND excluded = 0 AND direction = ? AND occurred_at >= ? ORDER BY occurred_at""",
+    """SELECT id, amount_minor, currency, merchant, $COUNTED_AT FROM transactions
+       WHERE status = 'accepted' AND excluded = 0 AND direction = ? AND $COUNTED_AT >= ? ORDER BY $COUNTED_AT""",
     Direction.DEBIT.db,
     from
 ) { BillTx(it.text(0), it.long(1), Currency.from(it.text(2)) ?: Currency.AED, it.textOrNull(3), it.long(4)) }

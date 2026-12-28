@@ -8,6 +8,7 @@ import com.najeemfasil.expense.core.startOfDay
 import com.najeemfasil.expense.data.db.Conn
 import com.najeemfasil.expense.feature.categories.REFUND_CATEGORY
 import com.najeemfasil.expense.feature.categories.countsInTotals
+import com.najeemfasil.expense.feature.transactions.COUNTED_AT
 import java.util.Locale
 import kotlin.math.floor
 
@@ -25,10 +26,10 @@ data class InsightTx(
     val isRefund: Boolean get() = direction == Direction.CREDIT && categoryId == REFUND_CATEGORY
 }
 
-/** Every accepted, not ignored transaction, oldest first. */
+/** Every accepted, not ignored transaction, oldest first. A transaction moved to another month is dated at that month's start. */
 fun listInsightTxs(db: Conn): List<InsightTx> = db.query(
-    """SELECT id, amount_minor, currency, direction, category_id, merchant, occurred_at
-       FROM transactions WHERE status = 'accepted' AND excluded = 0 ORDER BY occurred_at"""
+    """SELECT id, amount_minor, currency, direction, category_id, merchant, $COUNTED_AT
+       FROM transactions WHERE status = 'accepted' AND excluded = 0 ORDER BY $COUNTED_AT"""
 ) {
     InsightTx(
         id = it.text(0),

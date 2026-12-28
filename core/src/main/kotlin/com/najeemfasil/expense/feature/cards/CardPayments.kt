@@ -150,6 +150,13 @@ fun cardTotals(payments: List<CardPayment>, cardId: String): List<CardTotal> = p
     .map { (cur, list) -> CardTotal(cur, list.sumOf { it.amountMinor }, list.size, list.maxOfOrNull { it.occurredAt }) }
     .sortedByDescending { it.totalMinor }
 
+/** What was paid to all cards in [from, to), per currency, largest first. */
+fun paidBetween(payments: List<CardPayment>, from: Long, to: Long): List<Pair<Currency, Long>> = payments
+    .filter { it.occurredAt in from until to }
+    .groupBy { it.currency }
+    .map { (cur, list) -> cur to list.sumOf { it.amountMinor } }
+    .sortedByDescending { it.second }
+
 /** Records a payment made outside the SMS flow (e.g. cash at the branch). Returns the transaction id. */
 fun recordCardPayment(
     db: Conn,

@@ -210,7 +210,12 @@ CREATE TABLE bill_payments (             -- months marked paid by hand
 );
 """
 
-const val LATEST_VERSION = 9
+/** A transaction can count in another month than the one it happened in (e.g. a remittance for next month). */
+private const val V10 = """
+ALTER TABLE transactions ADD COLUMN counted_month INTEGER;  -- start of the month it counts in; null = the month it happened
+"""
+
+const val LATEST_VERSION = 10
 
 fun userVersion(db: Conn): Int = db.first("PRAGMA user_version") { it.int(0) } ?: 0
 
@@ -239,6 +244,7 @@ fun migrate(db: Conn, upTo: Int = LATEST_VERSION) {
             backfillTypeCategories(db)
         }
         if (version < 9 && upTo >= 9) db.script(V9)
+        if (version < 10 && upTo >= 10) db.script(V10)
     }
     db.run("PRAGMA user_version = $upTo")
 }

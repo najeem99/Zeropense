@@ -21,10 +21,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.sp
 import com.najeemfasil.expense.core.Currency
 import com.najeemfasil.expense.core.Direction
+import com.najeemfasil.expense.core.addMonths
+import com.najeemfasil.expense.core.formatMonth
 import com.najeemfasil.expense.core.jsTrim
 import com.najeemfasil.expense.core.minorToInput
 import com.najeemfasil.expense.core.parseAmountToMinor
 import com.najeemfasil.expense.core.parseSmsDate
+import com.najeemfasil.expense.core.startOfMonth
 import com.najeemfasil.expense.core.toDateInput
 import com.najeemfasil.expense.data.LocalDb
 import com.najeemfasil.expense.data.rememberDbQuery
@@ -33,6 +36,7 @@ import com.najeemfasil.expense.feature.cards.creditCards
 import com.najeemfasil.expense.feature.categories.CARD_PAYMENT_CATEGORY
 import com.najeemfasil.expense.feature.categories.CategoryKind
 import com.najeemfasil.expense.feature.categories.REFUND_CATEGORY
+import com.najeemfasil.expense.feature.categories.canMoveMonth
 import com.najeemfasil.expense.feature.categories.categoryLook
 import com.najeemfasil.expense.ui.components.AlertButton
 import com.najeemfasil.expense.ui.components.AlertStyle
@@ -69,7 +73,9 @@ private data class Form(
     val categoryId: String?,
     val note: String,
     val excluded: Boolean = false,
-    val paidCardId: String? = null
+    val paidCardId: String? = null,
+    /** The month it counts in, when moved; null = the month of [date]. */
+    val countedMonth: Long? = null
 )
 
 private fun initialForm(tx: Transaction?): Form = if (tx == null) {
@@ -85,7 +91,8 @@ private fun initialForm(tx: Transaction?): Form = if (tx == null) {
         categoryId = tx.categoryId,
         note = tx.note.orEmpty(),
         excluded = tx.excluded,
-        paidCardId = tx.paidCardId
+        paidCardId = tx.paidCardId,
+        countedMonth = tx.countedMonth
     )
 }
 
@@ -147,6 +154,7 @@ private fun TransactionForm(tx: Transaction?, lookups: Lookups) {
         }
         // Keep the original time of day when only the date was edited.
         val occurredAt = if (tx != null && toDateInput(tx.occurredAt) == f.date) tx.occurredAt else day + 12 * 60 * 60 * 1000L
+        val counted = f.countedMonth?.takeIf { canMoveMonth(f.categoryId) && it != startOfMonth(occurredAt) }
         val input = TransactionInput(
             amountMinor = amountMinor,
             currency = account?.currency ?: f.currency,
@@ -157,7 +165,8 @@ private fun TransactionForm(tx: Transaction?, lookups: Lookups) {
             accountId = f.accountId,
             categoryId = f.categoryId,
             excluded = f.excluded,
-            paidCardId = if (f.categoryId == CARD_PAYMENT_CATEGORY) f.paidCardId else null
+            paidCardId = if (f.categoryId == CARD_PAYMENT_CATEGORY) f.paidCardId else null,
+            countedMonth = counted
         )
         scope.launch {
             db.write { saveTransaction(it, tx?.id, input) }
@@ -258,6 +267,31 @@ private fun TransactionForm(tx: Transaction?, lookups: Lookups) {
             placeholder = "YYYY-MM-DD",
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None)
         )
+        if (canMoveMonth(form.categoryId)) {
+            val sentMonth = startOfMonth(parseSmsDate(form.date) ?: tx?.occurredAt ?: System.currentTimeMillis())
+            val chosen = form.countedMonth ?: sentMonth
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Label("Counts in month")
+                ChipRow {
+                    for (n in -1..2) {
+                        val m = addMonths(sentMonth, n)
+                        Chip(formatMonth(m) + if (n == 0) " (sent)" else "", selected = chosen == m) {
+                            form = form.copy(countedMonth = if (n == 0) null else m)
+                        }
+                    }
+                }
+                Body(
+                    if (chosen == sentMonth) {
+                        "Sent early for next month? Pick that month and it shows there instead."
+                    } else {
+                        "Shows in ${formatMonth(chosen)} in totals, the transaction list and Insights, not in ${formatMonth(sentMonth)}."
+                    },
+                    muted = true,
+                    fontSize = 13.sp
+                )
+            }
+        }
+
         Field("Note", form.note, { form = form.copy(note = it) }, placeholder = "Optional")
 
         CheckRow(

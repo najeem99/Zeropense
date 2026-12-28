@@ -15,11 +15,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.sp
+import com.najeemfasil.expense.core.addMonths
 import com.najeemfasil.expense.core.formatDate
 import com.najeemfasil.expense.core.formatMoney
 import com.najeemfasil.expense.core.jsTrim
 import com.najeemfasil.expense.core.parseAmountToMinor
 import com.najeemfasil.expense.core.parseSmsDate
+import com.najeemfasil.expense.core.startOfMonth
+import com.najeemfasil.expense.core.startOfYear
 import com.najeemfasil.expense.core.toDateInput
 import com.najeemfasil.expense.data.LocalDb
 import com.najeemfasil.expense.data.rememberDbQuery
@@ -66,6 +69,31 @@ fun CardPaymentsScreen() {
             fontSize = 14.sp
         )
         Button("Record a payment", { nav.push(Routes.CARD_PAYMENT_NEW) }, enabled = cards.isNotEmpty())
+
+        if (d.payments.isNotEmpty()) {
+            val now = System.currentTimeMillis()
+            val month = startOfMonth(now)
+            val year = startOfYear(now)
+            Card {
+                Label("Paid to your cards")
+                for ((label, from, to) in listOf(
+                    Triple("This month", month, addMonths(month, 1)),
+                    Triple("Last month", addMonths(month, -1), month),
+                    Triple("This year", year, addMonths(year, 12))
+                )) {
+                    val paid = paidBetween(d.payments, from, to)
+                    Row(
+                        label,
+                        right = {
+                            Body(
+                                if (paid.isEmpty()) "Nothing" else paid.joinToString(" + ") { (cur, minor) -> formatMoney(minor, cur) },
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    )
+                }
+            }
+        }
 
         if (cards.isEmpty()) {
             Empty("No credit cards yet", "Add your credit cards to see what you’ve paid to each one.") {

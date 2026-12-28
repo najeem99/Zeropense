@@ -58,6 +58,9 @@ fun startOfMonth(ts: Long): Long {
     return localTime(c.get(Calendar.YEAR), c.get(Calendar.MONTH), 1)
 }
 
+/** 1 January of the year of [ts], local time. */
+fun startOfYear(ts: Long): Long = localTime(calendar(ts).get(Calendar.YEAR), Calendar.JANUARY, 1)
+
 /** The first day of the month [n] months away. */
 fun addMonths(ts: Long, n: Int): Long {
     val c = calendar(ts)

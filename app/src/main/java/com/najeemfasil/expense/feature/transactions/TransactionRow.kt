@@ -21,6 +21,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.najeemfasil.expense.core.formatDate
+import com.najeemfasil.expense.core.formatMonth
+import com.najeemfasil.expense.core.startOfMonth
 import com.najeemfasil.expense.data.rememberDbQuery
 import com.najeemfasil.expense.feature.accounts.Account
 import com.najeemfasil.expense.feature.accounts.accountLabel
@@ -62,7 +64,8 @@ fun TransactionRow(tx: Transaction, lookups: Lookups) {
     val nav = LocalNavigator.current
     val title = transactionTitle(tx.merchant, tx.smsBody, tx.direction)
     val category = lookups.categoryName(tx.categoryId) ?: "Uncategorised"
-    val meta = listOfNotNull(lookups.cardName(tx), formatDate(tx.occurredAt)).joinToString(" · ")
+    val moved = tx.countedMonth?.takeIf { it != startOfMonth(tx.occurredAt) }?.let { "for ${formatMonth(it)}" }
+    val meta = listOfNotNull(lookups.cardName(tx), formatDate(tx.occurredAt), moved).joinToString(" · ")
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Row(

@@ -240,6 +240,16 @@ Legend: `[ ]` todo · **Done when** = acceptance gate · *Port tests* = Jest cas
 - [x] Paste the reply (or Paste from clipboard, or upload a text file) and Apply: matched by name first, then number,
   so it still lands if new SMS arrived. Shows shops/entries categorised, failed lines with the reason (unknown category,
   money-in category on money out, not in Review), skipped and unanswered. Entries stay in Review; the shop is learned.
+
+## F26. Remittance for another month, card payments on their own page (added 2026-12-28)
+- [x] Schema v10: `transactions.counted_month` (start of the month a transaction counts in; null = the month it happened).
+- [x] A Remittance transaction has “Counts in month” (last month, the month sent, the next two). A remittance sent on
+  20 January for February shows in February's Transactions list, Overview totals, Insights and bill matching, not in
+  January's. The row keeps the real date and adds “for February 2027”. `canMoveMonth()` in `Categorizer.kt` decides
+  which categories get the option (only Remittance for now).
+- [x] Credit card bill payments are no longer listed in the Transactions tab or the Overview's Recent list. The month
+  shows one “Credit card payments (n)” row with the amount, which opens More › Card payments. Card payments now opens with
+  “Paid to your cards”: this month, last month and this year.
 - **Not verified on a phone.**
 
 ---
