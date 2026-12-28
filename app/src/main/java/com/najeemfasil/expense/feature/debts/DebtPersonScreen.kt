@@ -93,7 +93,11 @@ fun DebtPersonScreen(id: String) {
                 for (e in entries) {
                     ListRow(
                         e.note ?: e.kind.label,
-                        subtitle = if (e.note != null) "${formatDate(e.occurredAt)} · ${e.kind.label}" else formatDate(e.occurredAt),
+                        subtitle = listOfNotNull(
+                            formatDate(e.occurredAt),
+                            if (e.note != null) e.kind.label else null,
+                            if (e.hasProof) "📎 Screenshot" else null
+                        ).joinToString(" · "),
                         onClick = { nav.push(Routes.debtEntry(person.id, id = e.id)) },
                         right = {
                             MoneyText(
@@ -105,12 +109,24 @@ fun DebtPersonScreen(id: String) {
                 }
             }
             Button("Share on WhatsApp", {
-                if (!shareOnWhatsApp(context, personSummaryText(person, entries), person.phone)) noWhatsApp(alerts)
+                scope.launch {
+                    val pictures = sharePictures(context, db, person, entries, entries)
+                    if (!shareOnWhatsApp(context, personSummaryText(person, entries), person.phone, pictures)) noWhatsApp(alerts)
+                }
             })
             Button(
                 "Share another way",
-                { shareText(context, personSummaryText(person, entries)) },
+                {
+                    scope.launch {
+                        shareTextAndImages(context, personSummaryText(person, entries), sharePictures(context, db, person, entries, entries))
+                    }
+                },
                 variant = ButtonVariant.Ghost
+            )
+            Body(
+                "Sends the dates and amounts as a message, with a picture of the account and any screenshots attached to entries.",
+                muted = true,
+                fontSize = 13.sp
             )
         }
 

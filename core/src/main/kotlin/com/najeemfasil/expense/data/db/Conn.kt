@@ -10,6 +10,7 @@ class Row(private val stmt: SQLiteStatement) {
     fun long(i: Int): Long = stmt.getLong(i)
     fun longOrNull(i: Int): Long? = if (stmt.isNull(i)) null else stmt.getLong(i)
     fun int(i: Int): Int = stmt.getLong(i).toInt()
+    fun blobOrNull(i: Int): ByteArray? = if (stmt.isNull(i)) null else stmt.getBlob(i)
 }
 
 /** A statement compiled once and run many times (bulk inserts). */
@@ -36,6 +37,7 @@ private fun bind(stmt: SQLiteStatement, args: Array<out Any?>) {
             is Int -> stmt.bindLong(i, value.toLong())
             is Boolean -> stmt.bindLong(i, if (value) 1 else 0)
             is Double -> stmt.bindDouble(i, value)
+            is ByteArray -> stmt.bindBlob(i, value)
             else -> throw IllegalArgumentException("Cannot bind ${value::class}")
         }
     }

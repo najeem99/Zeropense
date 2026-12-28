@@ -34,7 +34,9 @@ data class DebtEntry(
     val amountMinor: Long,
     val currency: Currency,
     val note: String?,
-    val occurredAt: Long
+    val occurredAt: Long,
+    /** A proof picture is attached (load it with [getProof]). */
+    val hasProof: Boolean = false
 ) {
     /** What this entry adds to "they owe me". */
     val signed: Long get() = if (kind == DebtKind.GAVE) amountMinor else -amountMinor
@@ -126,7 +128,7 @@ fun deletePerson(db: Conn, id: String) {
     db.run("DELETE FROM debt_people WHERE id = ?", id)
 }
 
-private const val ENTRY_COLS = "id, person_id, kind, amount_minor, currency, note, occurred_at"
+private const val ENTRY_COLS = "id, person_id, kind, amount_minor, currency, note, occurred_at, proof IS NOT NULL"
 
 private fun entryOf(r: com.najeemfasil.expense.data.db.Row) = DebtEntry(
     r.text(0),
@@ -135,7 +137,8 @@ private fun entryOf(r: com.najeemfasil.expense.data.db.Row) = DebtEntry(
     r.long(3),
     Currency.from(r.text(4)) ?: Currency.AED,
     r.textOrNull(5),
-    r.long(6)
+    r.long(6),
+    r.long(7) != 0L
 )
 
 /** Newest first. */
@@ -188,3 +191,17 @@ fun balancesOf(entries: List<DebtEntry>): Map<Currency, Long> = entries.groupBy 
     .mapValues { (_, list) -> list.sumOf { it.signed } }
     .filterValues { it != 0L }
     .toSortedMap(compareBy { it.ordinal })
+
+/** The proof picture (JPEG bytes) of an entry, if any. */
+fun getProof(db: Conn, entryId: String): ByteArray? = db.first("SELECT proof FROM debts WHERE id = ?", entryId) { it.blobOrNull(0) }
+
+/** Attaches [jpeg] as the entry's proof, or removes it when null. */
+fun setProof(db: Conn, entryId: String, jpeg: ByteArray?) {
+    db.run("UPDATE debts SET proof = ?, updated_at = ? WHERE id = ?", jpeg, System.currentTimeMillis(), entryId)
+}
+
+/** Proof pictures of a person's entries, oldest entry first, as (entry, JPEG bytes). */
+fun listProofs(db: Conn, personId: String): List<Pair<DebtEntry, ByteArray>> = db.query(
+    "SELECT $ENTRY_COLS, proof FROM debts WHERE person_id = ? AND proof IS NOT NULL ORDER BY occurred_at, created_at",
+    personId
+) { entryOf(it) to it.blobOrNull(8)!! }

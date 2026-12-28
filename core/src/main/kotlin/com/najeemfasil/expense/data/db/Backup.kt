@@ -9,13 +9,38 @@ import java.io.File
  */
 class BackupException(message: String) : Exception(message)
 
-data class RestoreResult(val transactions: Int, val people: Int, val debts: Int)
+data class RestoreResult(val transactions: Int, val people: Int, val debts: Int, val setupOnly: Boolean = false)
+
+private const val BACKUP_KIND = "backupKind"
+private const val SETUP_ONLY = "setup"
+
+/** After restoring a setup-only backup, the next inbox scan reads back this far to bring SMS transactions back. */
+const val SETUP_RESTORE_RESCAN_MS = 365L * 24 * 60 * 60 * 1000
 
 /** Writes a snapshot of the whole database to [dest] (overwritten). */
 fun exportDatabase(db: Conn, dest: File) {
     dest.parentFile?.mkdirs()
     dest.delete()
     db.run("VACUUM INTO ?", dest.path)
+}
+
+/**
+ * Writes only what can't be rebuilt from the SMS inbox: debts, SMS setup and formats, cards,
+ * categories, learned merchants, bills and EMIs, and transactions added by hand. Transactions
+ * imported from SMS and unread SMS are left out; they come back from the inbox after a restore.
+ */
+fun exportSetup(db: Conn, dest: File) {
+    exportDatabase(db, dest)
+    Db.openConnection(dest.path).use { out ->
+        out.run("PRAGMA foreign_keys = ON")
+        out.transaction {
+            out.run("DELETE FROM transactions WHERE source = 'sms'")
+            out.run("DELETE FROM unread_sms")
+            out.run("DELETE FROM settings WHERE key IN (?, ?)", SettingKey.LAST_SMS_SCAN_AT.key, SettingKey.LAST_SMS_SCAN_RUN_AT.key)
+            out.run("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", BACKUP_KIND, SETUP_ONLY)
+        }
+        out.run("VACUUM")
+    }
 }
 
 private fun tables(db: Conn, schema: String): List<String> = db.query("SELECT name FROM $schema.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'") {
@@ -78,8 +103,14 @@ fun restoreDatabase(db: Conn, source: File, workDir: File): RestoreResult {
             db.run("DETACH DATABASE src")
             db.run("PRAGMA foreign_keys = ON")
         }
+        val setupOnly = db.first("SELECT value FROM settings WHERE key = ?", BACKUP_KIND) { it.text(0) } == SETUP_ONLY
+        if (setupOnly) {
+            db.run("DELETE FROM settings WHERE key = ?", BACKUP_KIND)
+            // SMS transactions weren't in the file: let the next scan read the last year of the inbox again.
+            setSetting(db, SettingKey.LAST_SMS_SCAN_AT, (System.currentTimeMillis() - SETUP_RESTORE_RESCAN_MS).toString())
+        }
         fun count(t: String) = db.first("SELECT COUNT(*) FROM $t") { it.int(0) } ?: 0
-        return RestoreResult(count("transactions"), count("debt_people"), count("debts"))
+        return RestoreResult(count("transactions"), count("debt_people"), count("debts"), setupOnly)
     } finally {
         listOf("", "-wal", "-shm", "-journal").forEach { File(copy.path + it).delete() }
     }

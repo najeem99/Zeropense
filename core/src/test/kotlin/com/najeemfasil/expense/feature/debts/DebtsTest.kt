@@ -79,6 +79,28 @@ class DebtsTest {
     }
 
     @Test
+    fun proofPictures() {
+        val db = testDb()
+        val p = addPerson(db, "Ali", null, null)
+        val a = saveEntry(db, p, null, input(DebtKind.GAVE, 1, at = localTime(2026, 2, 1)))
+        val b = saveEntry(db, p, null, input(DebtKind.GAVE, 2, at = localTime(2026, 1, 1)))
+        assertNull(getProof(db, a))
+        assertEquals(false, getEntry(db, a)?.hasProof)
+        setProof(db, a, byteArrayOf(9, 8))
+        setProof(db, b, byteArrayOf(7))
+        assertEquals(true, getEntry(db, a)?.hasProof)
+        assertEquals(listOf<Byte>(9, 8), getProof(db, a)?.toList())
+        // Oldest entry first.
+        assertEquals(listOf(b, a), listProofs(db, p).map { it.first.id })
+        // Editing the entry keeps the picture.
+        saveEntry(db, p, a, input(DebtKind.GOT, 5))
+        assertEquals(true, getEntry(db, a)?.hasProof)
+        setProof(db, a, null)
+        assertEquals(false, getEntry(db, a)?.hasProof)
+        assertEquals("1 Feb 2026: I gave you AED 0.02 (screenshot attached)", entryShareText(getEntry(db, b)!!, emptyList()).lines()[0])
+    }
+
+    @Test
     fun entriesNewestFirst() {
         val db = testDb()
         val p = addPerson(db, "Ali", null, null)

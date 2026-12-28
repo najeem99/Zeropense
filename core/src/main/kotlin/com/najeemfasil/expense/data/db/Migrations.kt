@@ -210,7 +210,12 @@ CREATE TABLE bill_payments (             -- months marked paid by hand
 );
 """
 
-const val LATEST_VERSION = 9
+/** A proof picture (e.g. a payment screenshot) on a debt entry, stored as JPEG bytes so backups carry it. */
+private const val V10 = """
+ALTER TABLE debts ADD COLUMN proof BLOB;
+"""
+
+const val LATEST_VERSION = 10
 
 fun userVersion(db: Conn): Int = db.first("PRAGMA user_version") { it.int(0) } ?: 0
 
@@ -239,6 +244,7 @@ fun migrate(db: Conn, upTo: Int = LATEST_VERSION) {
             backfillTypeCategories(db)
         }
         if (version < 9 && upTo >= 9) db.script(V9)
+        if (version < 10 && upTo >= 10) db.script(V10)
     }
     db.run("PRAGMA user_version = $upTo")
 }

@@ -77,3 +77,42 @@ fun shareText(context: Context, text: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     context.tryStart(Intent.createChooser(send, null))
 }
+
+/** Text plus pictures in one share intent; the text goes along as the caption. */
+private fun imagesIntent(text: String, images: List<Uri>): Intent {
+    val intent = if (images.size == 1) {
+        Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, images[0])
+    } else {
+        Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(images))
+    }
+    intent.type = "image/*"
+    intent.putExtra(Intent.EXTRA_TEXT, text)
+    intent.clipData = android.content.ClipData.newRawUri(null, images[0]).apply {
+        images.drop(1).forEach { addItem(android.content.ClipData.Item(it)) }
+    }
+    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    return intent
+}
+
+/**
+ * Sends [text] and [images] (statement picture, proof screenshots) on WhatsApp, straight to the
+ * person's chat when their number is known. Without pictures it is [shareOnWhatsApp].
+ * Returns false when WhatsApp isn't installed.
+ */
+fun shareOnWhatsApp(context: Context, text: String, phone: String?, images: List<Uri>): Boolean {
+    if (images.isEmpty()) return shareOnWhatsApp(context, text, phone)
+    val number = whatsAppNumber(phone, simCountry(context))
+    for (pkg in WHATSAPP_PACKAGES) {
+        val intent = imagesIntent(text, images).setPackage(pkg)
+        // WhatsApp opens this chat directly instead of asking which chat to send to.
+        if (number != null) intent.putExtra("jid", "$number@s.whatsapp.net")
+        if (context.tryStart(intent)) return true
+    }
+    return false
+}
+
+/** The system share sheet with pictures. */
+fun shareTextAndImages(context: Context, text: String, images: List<Uri>) {
+    if (images.isEmpty()) return shareText(context, text)
+    context.tryStart(Intent.createChooser(imagesIntent(text, images), null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+}

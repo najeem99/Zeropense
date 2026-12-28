@@ -242,6 +242,19 @@ Legend: `[ ]` todo · **Done when** = acceptance gate · *Port tests* = Jest cas
   money-in category on money out, not in Review), skipped and unanswered. Entries stay in Review; the shop is learned.
 - **Not verified on a phone.**
 
+## F26. Debt proof screenshots, sharing as picture + text, setup export, backup reminder (added 2026-12-28)
+- [x] Schema v10: `debts.proof` BLOB, a JPEG (longest side 1600 px, quality 80) so every backup carries it.
+- [x] Entry screen: attach a screenshot or photo (system photo picker, no permission), view it full screen, change, remove.
+  The person's list marks entries with a screenshot.
+- [x] Sharing (WhatsApp or another app) sends the text (dates, amounts, notes, balance) together with a statement
+  picture of the account and the entries' screenshots; WhatsApp opens the person's chat when the number is known.
+- [x] Backup & restore › "Save my setup and debts only": everything except SMS-imported transactions and unread SMS.
+  Restoring it brings that back and re-reads the last year of the inbox into Review.
+- [x] Backup reminder (weekly by default, monthly, or off): on app open, if no backup was saved in that time, a
+  "Time to back up" prompt with "Back up now" / "Later" (asks again a day later). A working automatic backup file
+  keeps it quiet.
+- **Done when:** core and screen tests pass; release APK builds.
+
 ---
 
 ## Coverage check: every existing file → TODO item

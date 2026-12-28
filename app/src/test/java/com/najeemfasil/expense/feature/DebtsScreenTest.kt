@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -28,6 +29,7 @@ import com.najeemfasil.expense.ui.setScreen
 import com.najeemfasil.expense.ui.snap
 import com.najeemfasil.expense.ui.testDb
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -148,5 +150,74 @@ class DebtsScreenTest {
         rule.onNodeWithText("Choose a folder").assertExists()
         rule.onNodeWithText("Restore from a backup file").assertExists()
         rule.snap("backup")
+    }
+
+    private fun jpeg(): ByteArray {
+        val bmp = android.graphics.Bitmap.createBitmap(300, 500, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(bmp).drawColor(android.graphics.Color.rgb(32, 138, 239))
+        return java.io.ByteArrayOutputStream().also { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+    }
+
+    @Test
+    fun entryWithProofShowsTheScreenshot() {
+        val db = testDb()
+        val ali = seed(db)
+        val entry = runBlocking { db.read { listEntries(it, ali) } }.first { it.note == "Dinner" }
+        runBlocking { db.write { com.najeemfasil.expense.feature.debts.setProof(it, entry.id, jpeg()) } }
+        rule.setScreen(db) { DebtEntryScreen(ali, entry.id, "") }
+        rule.onNodeWithContentDescription("Proof screenshot").assertExists()
+        rule.onNodeWithText("Remove").assertExists()
+        rule.snap("debt-entry-proof")
+        rule.onNodeWithText("Remove").performScrollTo().performClick()
+        rule.onNodeWithText("Attach a screenshot").assertExists()
+        rule.onNodeWithText("Save changes").performScrollTo().performClick()
+        rule.waitUntil(5000) { runBlocking { db.read { com.najeemfasil.expense.feature.debts.getProof(it, entry.id) } } == null }
+    }
+
+    @Test
+    fun personListMarksEntriesWithScreenshots() {
+        val db = testDb()
+        val ali = seed(db)
+        val entry = runBlocking { db.read { listEntries(it, ali) } }.first { it.note == "Dinner" }
+        runBlocking { db.write { com.najeemfasil.expense.feature.debts.setProof(it, entry.id, jpeg()) } }
+        rule.setScreen(db) { DebtPersonScreen(ali) }
+        rule.onNodeWithText("📎 Screenshot", substring = true).assertExists()
+    }
+
+    @Test
+    fun statementPictureAndSharedFiles() {
+        val db = testDb()
+        val ali = seed(db)
+        val entries = runBlocking { db.read { listEntries(it, ali) } }
+        val person = runBlocking { db.read { com.najeemfasil.expense.feature.debts.getPerson(it, ali) } }!!
+        runBlocking { db.write { com.najeemfasil.expense.feature.debts.setProof(it, entries[0].id, jpeg()) } }
+        val png = com.najeemfasil.expense.feature.debts.statementPng(person, entries)
+        val bmp = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.size)
+        assertEquals(1080, bmp.width)
+        java.io.File("build/outputs/roborazzi").mkdirs()
+        java.io.File("build/outputs/roborazzi/debt-statement.png").writeBytes(png)
+        val uris = runBlocking {
+            com.najeemfasil.expense.feature.debts.sharePictures(rule.activity, db, person, entries, entries)
+        }
+        // Statement picture, then the one screenshot.
+        assertEquals(2, uris.size)
+        assertTrue(uris.all { it.scheme == "content" })
+    }
+
+    @Test
+    fun backupReminderIsWeeklyByDefault() {
+        val db = testDb()
+        val backups = com.najeemfasil.expense.data.Backups(rule.activity, db)
+        val now = System.currentTimeMillis()
+        val day = 24L * 60 * 60 * 1000
+        kotlin.test.assertFalse(backups.isBackupDue(hasData = false, now = now))
+        assertTrue(backups.isBackupDue(hasData = true, now = now))
+        backups.snoozeReminder(now)
+        kotlin.test.assertFalse(backups.isBackupDue(hasData = true, now = now + day / 2))
+        assertTrue(backups.isBackupDue(hasData = true, now = now + day + 1))
+        backups.reminderDays = 0
+        kotlin.test.assertFalse(backups.isBackupDue(hasData = true, now = now + day * 400))
+        backups.reminderDays = 30
+        assertEquals(30, backups.reminderDays)
     }
 }

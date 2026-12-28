@@ -74,7 +74,9 @@ class Destinations(
     val bills: @Composable () -> Unit = {},
     val bill: @Composable (id: String) -> Unit = {},
     val billEdit: @Composable (args: Map<String, String>) -> Unit = {},
-    val bulkCategorize: @Composable () -> Unit = {}
+    val bulkCategorize: @Composable () -> Unit = {},
+    /** Shown once over the app on start (e.g. the backup reminder); has alerts and navigation. */
+    val startup: @Composable () -> Unit = {}
 )
 
 private const val ANIM_MS = 250
@@ -140,6 +142,7 @@ fun AppNav(destinations: Destinations, pendingCount: Int = 0) {
                     destinations.billEdit(billArgs.associateWith { e.arg(it) })
                 }
             }
+            destinations.startup()
         }
     }
 }
